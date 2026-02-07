@@ -1,0 +1,11 @@
+<svg width="280" height="500" xmlns="http://www.w3.org/2000/svg">
+  <!-- Dress shape -->
+  <g fill="#2F2F2F" fill-opacity="0.8">
+    <!-- A-line dress body -->
+    <polygon points="90,100 190,100 240,450 40,450"/>
+    <!-- Left sleeve -->
+    <rect x="40" y="100" width="50" height="80"/>
+    <!-- Right sleeve -->
+    <rect x="190" y="100" width="50" height="80"/>
+  </g>
+</svg>

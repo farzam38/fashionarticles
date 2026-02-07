@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Virtual Try-On Demo</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+        }
+        
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            color: white;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        .control-group button {
+            background: #4169E1;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 2px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .control-group button:hover {
+            background: #2E4BC6;
+        }
+        
+        .control-group button.active {
+            background: #FF6B6B;
+        }
+        
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            max-width: 300px;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            z-index: 2000;
+        }
+        
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid white;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="spinner"></div>
+        <div>Loading 3D Virtual Try-On Demo...</div>
+    </div>
+    
+    <div id="controls">
+        <h3>🎮 3D Virtual Try-On Demo</h3>
+        
+        <div class="control-group">
+            <label>👕 Clothing Type:</label>
+            <button onclick="changeClothing('tshirt', 0x4169E1)">T-Shirt</button>
+            <button onclick="changeClothing('dress', 0xFF69B4)">Dress</button>
+            <button onclick="changeClothing('jacket', 0x8B4513)">Jacket</button>
+        </div>
+        
+        <div class="control-group">
+            <label>🎨 Colors:</label>
+            <button onclick="changeClothingColor(0x4169E1)" style="background: #4169E1;">Blue</button>
+            <button onclick="changeClothingColor(0xFF0000)" style="background: #FF0000;">Red</button>
+            <button onclick="changeClothingColor(0x00FF00)" style="background: #00FF00;">Green</button>
+            <button onclick="changeClothingColor(0xFF69B4)" style="background: #FF69B4;">Pink</button>
+            <button onclick="changeClothingColor(0x000000)" style="background: #000000;">Black</button>
+        </div>
+        
+        <div class="control-group">
+            <label>📷 Camera:</label>
+            <button onclick="setCameraView('front')">Front View</button>
+            <button onclick="setCameraView('side')">Side View</button>
+            <button onclick="setCameraView('back')">Back View</button>
+        </div>
+        
+        <div class="control-group">
+            <label>⚙️ Settings:</label>
+            <button id="autoRotateBtn" onclick="toggleAutoRotate()">Auto Rotate: ON</button>
+            <button onclick="resetCamera()">Reset Camera</button>
+            <button onclick="takeScreenshot()">📸 Screenshot</button>
+        </div>
+    </div>
+    
+    <div id="info">
+        <strong>🎯 How to Use:</strong><br>
+        • <strong>Mouse:</strong> Click and drag to rotate<br>
+        • <strong>Scroll:</strong> Zoom in/out<br>
+        • <strong>Touch:</strong> Pinch to zoom, drag to rotate<br>
+        • <strong>Controls:</strong> Use buttons to change clothing<br>
+        <br>
+        <strong>🚀 Features:</strong><br>
+        • Real-time 3D rendering<br>
+        • Interactive clothing changes<br>
+        • Professional lighting<br>
+        • Smooth animations
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script>
+        // Global variables
+        let scene, camera, renderer, model, clothingMesh, controls;
+        let currentClothing = null;
+        let currentClothingType = 'tshirt';
+        let currentClothingColor = 0x4169E1;
+        let autoRotationEnabled = true;
+        
+        // Initialize Three.js scene
+        function initVirtualTryOn() {
+            // Hide loading screen
+            document.getElementById('loading').style.display = 'none';
+            
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x222222);
+            
+            // Camera setup
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.6, 3);
+            
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.0;
+            
+            document.body.appendChild(renderer.domElement);
+            
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.target.set(0, 1, 0);
+            controls.minDistance = 1.5;
+            controls.maxDistance = 8;
+            controls.maxPolarAngle = Math.PI * 0.8;
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+            directionalLight.position.set(5, 10, 5);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 50;
+            directionalLight.shadow.camera.left = -10;
+            directionalLight.shadow.camera.right = 10;
+            directionalLight.shadow.camera.top = 10;
+            directionalLight.shadow.camera.bottom = -10;
+            scene.add(directionalLight);
+            
+            const fillLight = new THREE.DirectionalLight(0x4169E1, 0.3);
+            fillLight.position.set(-5, 5, -5);
+            scene.add(fillLight);
+            
+            const rimLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            rimLight.position.set(0, 5, -10);
+            scene.add(rimLight);
+            
+            // Ground
+            const groundGeometry = new THREE.PlaneGeometry(20, 20);
+            const groundMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x333333,
+                transparent: true,
+                opacity: 0.3
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Load 3D human model
+            loadHumanModel();
+            
+            // Add initial clothing
+            changeClothing('tshirt', 0x4169E1);
+            
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            
+            // Start render loop
+            animate();
+            
+            console.log('3D Virtual Try-On Demo initialized successfully');
+        }
+        
+        function loadHumanModel() {
+            const humanGroup = new THREE.Group();
+            
+            // Head
+            const headGeometry = new THREE.SphereGeometry(0.15, 16, 16);
+            const headMaterial = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 1.7;
+            head.castShadow = true;
+            humanGroup.add(head);
+            
+            // Hair
+            const hairGeometry = new THREE.SphereGeometry(0.16, 16, 16);
+            const hairMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const hair = new THREE.Mesh(hairGeometry, hairMaterial);
+            hair.position.y = 1.75;
+            hair.scale.set(1, 0.8, 1);
+            hair.castShadow = true;
+            humanGroup.add(hair);
+            
+            // Neck
+            const neckGeometry = new THREE.CylinderGeometry(0.08, 0.1, 0.2, 8);
+            const neckMaterial = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            const neck = new THREE.Mesh(neckGeometry, neckMaterial);
+            neck.position.y = 1.5;
+            neck.castShadow = true;
+            humanGroup.add(neck);
+            
+            // Torso
+            const torsoGeometry = new THREE.CylinderGeometry(0.2, 0.25, 0.8, 12);
+            const torsoMaterial = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            const torso = new THREE.Mesh(torsoGeometry, torsoMaterial);
+            torso.position.y = 1.0;
+            torso.castShadow = true;
+            humanGroup.add(torso);
+            
+            // Arms
+            const armGeometry = new THREE.CylinderGeometry(0.05, 0.08, 0.6, 8);
+            const armMaterial = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(-0.35, 1.0, 0);
+            leftArm.rotation.z = 0.2;
+            leftArm.castShadow = true;
+            humanGroup.add(leftArm);
+            
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(0.35, 1.0, 0);
+            rightArm.rotation.z = -0.2;
+            rightArm.castShadow = true;
+            humanGroup.add(rightArm);
+            
+            // Hands
+            const handGeometry = new THREE.SphereGeometry(0.06, 8, 8);
+            const handMaterial = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            
+            const leftHand = new THREE.Mesh(handGeometry, handMaterial);
+            leftHand.position.set(-0.45, 0.65, 0);
+            leftHand.castShadow = true;
+            humanGroup.add(leftHand);
+            
+            const rightHand = new THREE.Mesh(handGeometry, handMaterial);
+            rightHand.position.set(0.45, 0.65, 0);
+            rightHand.castShadow = true;
+            humanGroup.add(rightHand);
+            
+            // Legs
+            const legGeometry = new THREE.CylinderGeometry(0.08, 0.1, 0.8, 8);
+            const legMaterial = new THREE.MeshLambertMaterial({ color: 0xffdbac });
+            
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.15, 0.2, 0);
+            leftLeg.castShadow = true;
+            humanGroup.add(leftLeg);
+            
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.15, 0.2, 0);
+            rightLeg.castShadow = true;
+            humanGroup.add(rightLeg);
+            
+            // Feet
+            const footGeometry = new THREE.BoxGeometry(0.12, 0.06, 0.25);
+            const footMaterial = new THREE.MeshLambertMaterial({ color: 0x654321 });
+            
+            const leftFoot = new THREE.Mesh(footGeometry, footMaterial);
+            leftFoot.position.set(-0.15, -0.15, 0.08);
+            leftFoot.castShadow = true;
+            humanGroup.add(leftFoot);
+            
+            const rightFoot = new THREE.Mesh(footGeometry, footMaterial);
+            rightFoot.position.set(0.15, -0.15, 0.08);
+            rightFoot.castShadow = true;
+            humanGroup.add(rightFoot);
+            
+            model = humanGroup;
+            scene.add(model);
+        }
+        
+        function createClothing(type, color = 0x4169E1) {
+            let clothingGeometry, clothingMaterial, clothing;
+            
+            switch(type) {
+                case 'tshirt':
+                    clothingGeometry = new THREE.CylinderGeometry(0.22, 0.27, 0.6, 12);
+                    clothingMaterial = new THREE.MeshPhongMaterial({ 
+                        color: color,
+                        transparent: true,
+                        opacity: 0.9,
+                        shininess: 30
+                    });
+                    clothing = new THREE.Mesh(clothingGeometry, clothingMaterial);
+                    clothing.position.y = 1.1;
+                    break;
+                    
+                case 'dress':
+                    clothingGeometry = new THREE.CylinderGeometry(0.22, 0.45, 1.4, 12);
+                    clothingMaterial = new THREE.MeshPhongMaterial({ 
+                        color: color,
+                        transparent: true,
+                        opacity: 0.9,
+                        shininess: 50
+                    });
+                    clothing = new THREE.Mesh(clothingGeometry, clothingMaterial);
+                    clothing.position.y = 0.7;
+                    break;
+                    
+                case 'jacket':
+                    clothingGeometry = new THREE.CylinderGeometry(0.25, 0.3, 0.7, 12);
+                    clothingMaterial = new THREE.MeshPhongMaterial({ 
+                        color: color,
+                        transparent: true,
+                        opacity: 0.85,
+                        shininess: 20
+                    });
+                    clothing = new THREE.Mesh(clothingGeometry, clothingMaterial);
+                    clothing.position.y = 1.1;
+                    break;
+                    
+                default:
+                    return null;
+            }
+            
+            clothing.castShadow = true;
+            clothing.receiveShadow = true;
+            return clothing;
+        }
+        
+        function changeClothing(type, color) {
+            currentClothingType = type;
+            currentClothingColor = color;
+            
+            // Remove current clothing
+            if (currentClothing) {
+                scene.remove(currentClothing);
+            }
+            
+            // Add new clothing
+            currentClothing = createClothing(type, color);
+            if (currentClothing) {
+                scene.add(currentClothing);
+                
+                // Animate clothing appearance
+                currentClothing.scale.set(0, 0, 0);
+                const targetScale = new THREE.Vector3(1, 1, 1);
+                
+                function animateIn() {
+                    currentClothing.scale.lerp(targetScale, 0.1);
+                    if (currentClothing.scale.length() < 0.99) {
+                        requestAnimationFrame(animateIn);
+                    }
+                }
+                animateIn();
+            }
+        }
+        
+        function changeClothingColor(color) {
+            currentClothingColor = color;
+            if (currentClothing) {
+                currentClothing.material.color.setHex(color);
+            }
+        }
+        
+        function setCameraView(view) {
+            const duration = 1000; // Animation duration in ms
+            const startPosition = camera.position.clone();
+            const startTarget = controls.target.clone();
+            let targetPosition, targetLookAt;
+            
+            switch(view) {
+                case 'front':
+                    targetPosition = new THREE.Vector3(0, 1.6, 3);
+                    targetLookAt = new THREE.Vector3(0, 1, 0);
+                    break;
+                case 'side':
+                    targetPosition = new THREE.Vector3(3, 1.6, 0);
+                    targetLookAt = new THREE.Vector3(0, 1, 0);
+                    break;
+                case 'back':
+                    targetPosition = new THREE.Vector3(0, 1.6, -3);
+                    targetLookAt = new THREE.Vector3(0, 1, 0);
+                    break;
+            }
+            
+            const startTime = Date.now();
+            
+            function animateCamera() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeProgress = 1 - Math.pow(1 - progress, 3); // Ease out cubic
+                
+                camera.position.lerpVectors(startPosition, targetPosition, easeProgress);
+                controls.target.lerpVectors(startTarget, targetLookAt, easeProgress);
+                controls.update();
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animateCamera);
+                }
+            }
+            
+            animateCamera();
+        }
+        
+        function toggleAutoRotate() {
+            autoRotationEnabled = !autoRotationEnabled;
+            const btn = document.getElementById('autoRotateBtn');
+            btn.textContent = `Auto Rotate: ${autoRotationEnabled ? 'ON' : 'OFF'}`;
+            btn.classList.toggle('active', autoRotationEnabled);
+        }
+        
+        function resetCamera() {
+            setCameraView('front');
+        }
+        
+        function takeScreenshot() {
+            const link = document.createElement('a');
+            link.download = 'virtual-tryon-screenshot.png';
+            link.href = renderer.domElement.toDataURL();
+            link.click();
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Update controls
+            controls.update();
+            
+            // Auto-rotation when enabled and not being controlled
+            if (autoRotationEnabled && !controls.enabled) {
+                if (model) {
+                    model.rotation.y += 0.005;
+                }
+            }
+            
+            // Animate clothing
+            if (currentClothing) {
+                currentClothing.rotation.y += 0.002;
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Initialize when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initVirtualTryOn);
+        } else {
+            initVirtualTryOn();
+        }
+    </script>
+</body>
+</html>

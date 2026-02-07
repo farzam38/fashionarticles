@@ -1,0 +1,18 @@
+<svg width="320" height="400" xmlns="http://www.w3.org/2000/svg">
+  <!-- Denim jacket shape -->
+  <g fill="#4169E1" fill-opacity="0.8">
+    <!-- Body -->
+    <rect x="70" y="100" width="180" height="260"/>
+    <!-- Left sleeve -->
+    <rect x="20" y="100" width="50" height="140"/>
+    <!-- Right sleeve -->
+    <rect x="250" y="100" width="50" height="140"/>
+    <!-- Collar -->
+    <polygon points="70,100 120,80 200,80 250,100 200,120 120,120"/>
+    <!-- Buttons -->
+    <circle cx="160" cy="140" r="5" fill="#2F2F2F"/>
+    <circle cx="160" cy="180" r="5" fill="#2F2F2F"/>
+    <circle cx="160" cy="220" r="5" fill="#2F2F2F"/>
+    <circle cx="160" cy="260" r="5" fill="#2F2F2F"/>
+  </g>
+</svg>
